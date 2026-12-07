@@ -46,6 +46,26 @@ const initialTarget: TargetPlacement = {
   class_section_id: "",
 };
 
+async function loadEligibleStudents(filters: Filters): Promise<StudentSummary[]> {
+  const students: StudentSummary[] = [];
+  let page = 1;
+  let lastPage = 1;
+  do {
+    const response = await listStudents({
+      page,
+      per_page: 200,
+      current_session_id: filters.session_id,
+      school_class_id: filters.school_class_id || undefined,
+      class_arm_id: filters.class_arm_id || undefined,
+      class_section_id: filters.class_section_id || undefined,
+    });
+    students.push(...(response.data ?? []));
+    lastPage = response.last_page || 1;
+    page += 1;
+  } while (page <= lastPage);
+  return students;
+}
+
 export default function StudentPromotionPage() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
@@ -57,6 +77,7 @@ export default function StudentPromotionPage() {
   const [retainSubjects, setRetainSubjects] = useState(false);
 
   const [students, setStudents] = useState<StudentSummary[]>([]);
+  const [studentSearch, setStudentSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
 
   const [loadingStudents, setLoadingStudents] = useState(false);
@@ -152,15 +173,7 @@ export default function StudentPromotionPage() {
       }
       setLoadingStudents(true);
       try {
-        const response = await listStudents({
-          page: 1,
-          per_page: 200,
-          current_session_id: filters.session_id,
-          school_class_id: filters.school_class_id || undefined,
-          class_arm_id: filters.class_arm_id || undefined,
-          class_section_id: filters.class_section_id || undefined,
-        });
-        const list = response.data ?? [];
+        const list = await loadEligibleStudents(filters);
         setStudents(list);
         setSelectedIds(new Set());
       } catch (err) {
@@ -221,12 +234,28 @@ export default function StudentPromotionPage() {
     });
   };
 
+  const filteredStudents = useMemo(() => {
+    const terms = studentSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    return students.filter((student) => {
+      const searchableText = [
+        student.first_name,
+        student.middle_name,
+        student.last_name,
+        student.admission_no,
+      ].filter(Boolean).join(" ").toLowerCase();
+      return terms.every((term) => searchableText.includes(term));
+    });
+  }, [students, studentSearch]);
+
   const handleSelectAll = (checked: boolean) => {
-    if (checked) {
-      setSelectedIds(new Set(students.map((student) => student.id)));
-    } else {
-      setSelectedIds(new Set());
-    }
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      filteredStudents.forEach((student) => {
+        if (checked) next.add(student.id);
+        else next.delete(student.id);
+      });
+      return next;
+    });
   };
 
   const handlePromotion = async () => {
@@ -264,17 +293,9 @@ export default function StudentPromotionPage() {
         type: "success",
         message: response.message ?? "Promotion completed successfully.",
       });
-      await listStudents({
-        page: 1,
-        per_page: 200,
-        current_session_id: filters.session_id,
-        school_class_id: filters.school_class_id || undefined,
-        class_arm_id: filters.class_arm_id || undefined,
-        class_section_id: filters.class_section_id || undefined,
-      }).then((res) => {
-        setStudents(res.data ?? []);
-        setSelectedIds(new Set());
-      });
+      const refreshedStudents = await loadEligibleStudents(filters);
+      setStudents(refreshedStudents);
+      setSelectedIds(new Set());
     } catch (err) {
       console.error("Promotion error", err);
       setFeedback({
@@ -544,6 +565,22 @@ export default function StudentPromotionPage() {
                 </div>
               ) : null}
 
+              <div className="form-group">
+                <label htmlFor="eligible-student-search">Search students</label>
+                <input
+                  id="eligible-student-search"
+                  type="search"
+                  className="form-control"
+                  placeholder="Search by name or admission number"
+                  value={studentSearch}
+                  onChange={(event) => setStudentSearch(event.target.value)}
+                />
+                <small className="text-muted" role="status">
+                  Showing {filteredStudents.length} of {students.length} students.
+                  {" "}Selections are kept when you change your search.
+                </small>
+              </div>
+
               <div className="table-responsive">
                 <table className="table display text-nowrap">
                   <thead>
@@ -552,8 +589,9 @@ export default function StudentPromotionPage() {
                         <input
                           type="checkbox"
                           onChange={(event) => handleSelectAll(event.target.checked)}
-                          checked={selectedIds.size > 0 && selectedIds.size === students.length}
-                          aria-label="Select all students"
+                          checked={filteredStudents.length > 0 && filteredStudents.every((student) => selectedIds.has(student.id))}
+                          disabled={loadingStudents || filteredStudents.length === 0}
+                          aria-label="Select all visible students"
                         />
                       </th>
                       <th>Name</th>
@@ -569,14 +607,16 @@ export default function StudentPromotionPage() {
                           Loading students…
                         </td>
                       </tr>
-                    ) : students.length === 0 ? (
+                    ) : filteredStudents.length === 0 ? (
                       <tr>
                         <td colSpan={5} className="text-center">
-                          No students found for the selected filters.
+                          {students.length > 0
+                            ? "No students match your search."
+                            : "No students found for the selected filters."}
                         </td>
                       </tr>
                     ) : (
-                      students.map((student) => {
+                      filteredStudents.map((student) => {
                         const fullName = [
                           student.first_name,
                           student.middle_name,
@@ -589,6 +629,7 @@ export default function StudentPromotionPage() {
                             <td>
                               <input
                                 type="checkbox"
+                                aria-label={`Select ${fullName || "student"}${student.admission_no ? ` (${student.admission_no})` : ""}`}
                                 checked={selectedIds.has(student.id)}
                                 onChange={(event) =>
                                   toggleStudentSelection(student.id, event.target.checked)
@@ -660,6 +701,7 @@ export default function StudentPromotionPage() {
                   type="button"
                   className="btn-fill-lg bg-blue-dark btn-hover-yellow"
                   onClick={() => {
+                    setStudentSearch("");
                     setFilters(initialFilters);
                     setTarget(initialTarget);
                     setSelectedIds(new Set());
