@@ -82,6 +82,9 @@ export default function AssignSubjectsPage() {
   const [formFeedback, setFormFeedback] = useState<FormFeedbackState | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [sharing, setSharing] = useState<"copy" | "csv" | null>(null);
+  const [shareFeedback, setShareFeedback] = useState<FormFeedbackState | null>(null);
+  const [copyText, setCopyText] = useState("");
 
   const subjectOptions = useMemo(
     () =>
@@ -483,6 +486,78 @@ export default function AssignSubjectsPage() {
     }
   };
 
+  const handleShareSubjects = async (format: "copy" | "csv") => {
+    if (!filters.school_class_id || !currentSessionId || sharing) return;
+
+    setSharing(format);
+    setShareFeedback(null);
+    setCopyText("");
+    try {
+      const allAssignments: SubjectAssignment[] = [];
+      let nextPage = 1;
+      let lastPage = 1;
+      do {
+        const response = await listSubjectAssignments({
+          session_id: currentSessionId,
+          school_class_id: filters.school_class_id,
+          class_arm_id: filters.class_arm_id || undefined,
+          page: nextPage,
+          per_page: 200,
+        });
+        allAssignments.push(...response.data);
+        lastPage = response.last_page || 1;
+        nextPage += 1;
+      } while (nextPage <= lastPage);
+
+      if (!allAssignments.length) {
+        setShareFeedback({ type: "warning", message: "No subjects are assigned to this class selection." });
+        return;
+      }
+
+      const rows = [
+        ["Subject", "Subject Code", "Session", "Class", "Arm"],
+        ...allAssignments.map((assignment) => [
+          assignment.subject?.name ?? "",
+          assignment.subject?.code ?? "",
+          assignment.session?.name ?? schoolContext.current_session?.name ?? "",
+          assignment.school_class?.name ?? classOptions.find((option) => option.value === filters.school_class_id)?.label ?? "",
+          assignment.class_arm?.name ?? "All arms",
+        ]),
+      ];
+
+      if (format === "copy") {
+        const text = rows.map((row) => row.map((cell) => cell.replace(/[\t\r\n]+/g, " ")).join("\t")).join("\n");
+        try {
+          await navigator.clipboard.writeText(text);
+          setShareFeedback({ type: "success", message: `Copied ${allAssignments.length} subject assignments.` });
+        } catch {
+          setCopyText(text);
+          setShareFeedback({ type: "warning", message: "Automatic copying is unavailable. Select and copy the list below." });
+        }
+      } else {
+        const csv = rows.map((row) => row.map((cell) => {
+          // Keep spreadsheet applications from interpreting names or codes as formulas.
+          const safeCell = /^[\s]*[=+@-]/.test(cell) ? `'${cell}` : cell;
+          return `"${safeCell.replace(/"/g, '\"\"')}"`;
+        }).join(",")).join("\r\n");
+        const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" }));
+        const link = document.createElement("a");
+        const className = classOptions.find((option) => option.value === filters.school_class_id)?.label ?? "class";
+        link.href = url;
+        link.download = `assigned-subjects-${className.replace(/[^a-z0-9_-]+/gi, "-")}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setShareFeedback({ type: "success", message: `Exported ${allAssignments.length} subject assignments.` });
+      }
+    } catch (error) {
+      setShareFeedback({ type: "danger", message: error instanceof Error ? error.message : "Unable to load assigned subjects. Please try again." });
+    } finally {
+      setSharing(null);
+    }
+  };
+
   const totalPages = listData?.last_page ?? 1;
 
   return (
@@ -842,6 +917,49 @@ export default function AssignSubjectsPage() {
                     Apply
                   </button>
                 </div>
+              </div>
+
+              <div className="mb-3">
+                <div className="d-flex flex-wrap mb-2">
+                  <button
+                    type="button"
+                    className="btn btn-outline-primary mr-2 mb-2"
+                    disabled={!filters.school_class_id || !currentSessionId || sharing !== null}
+                    onClick={() => handleShareSubjects("copy")}
+                  >
+                    {sharing === "copy" ? "Copying…" : "Copy Subjects"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary mb-2"
+                    disabled={!filters.school_class_id || !currentSessionId || sharing !== null}
+                    onClick={() => handleShareSubjects("csv")}
+                  >
+                    {sharing === "csv" ? "Exporting…" : "Export CSV"}
+                  </button>
+                </div>
+                <small className="text-muted">
+                  Select a class above to copy or export all its subject assignments for the current session.
+                  {" "}The class arm filter applies; text search and pagination do not limit the output.
+                </small>
+                {shareFeedback ? (
+                  <div className={`alert alert-${shareFeedback.type} mt-2`} role="status">
+                    {shareFeedback.message}
+                  </div>
+                ) : null}
+                {copyText ? (
+                  <div className="form-group mt-2">
+                    <label htmlFor="assigned-subjects-copy">Assigned subjects — select and copy</label>
+                    <textarea
+                      id="assigned-subjects-copy"
+                      className="form-control"
+                      rows={8}
+                      value={copyText}
+                      readOnly
+                      onFocus={(event) => event.target.select()}
+                    />
+                  </div>
+                ) : null}
               </div>
 
               {listError ? (
