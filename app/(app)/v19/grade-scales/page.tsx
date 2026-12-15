@@ -359,6 +359,8 @@ function validateCommentRanges(
 }
 
 const defaultResultSettings: ResultPageSettings = {
+  print_text_percent: 100,
+  print_spacing_percent: 100,
   show_grade: true,
   show_position: true,
   show_class_average: true,
@@ -790,7 +792,7 @@ export default function GradeScalesPage() {
   };
 
   const handleResultSettingToggle = (
-    key: Exclude<keyof ResultPageSettings, "comment_mode" | "signatory_title">,
+    key: Exclude<keyof ResultPageSettings, "comment_mode" | "signatory_title" | "print_text_percent" | "print_spacing_percent">,
   ) => {
     setResultSettings((prev) => ({
       ...prev,
@@ -1416,6 +1418,28 @@ export default function GradeScalesPage() {
               <small className="form-text text-muted">
                 Controls the label shown for the signatory comment and signature on the main result sheet.
               </small>
+            </div>
+            <div className="col-12 form-group">
+              <h5>A4 Term Result Sizing</h5>
+              <p className="text-muted">Saved for your school only. 100% keeps the current layout. Reduce spacing first for longer results, then text size if needed. Check print preview after saving.</p>
+              {([
+                ["print_text_percent", "Text size", 70],
+                ["print_spacing_percent", "Spacing", 40],
+              ] as const).map(([key, label, min]) => (
+                <div key={key} className="form-group">
+                  <label htmlFor={key}>{label}: {resultSettings[key]}%</label>
+                  <input id={key} type="range" min={min} max={110} step={5}
+                    className="form-control" value={resultSettings[key]}
+                    disabled={resultSettingsLoading || resultSettingsSaving}
+                    onChange={(event) => setResultSettings((prev) => ({...prev, [key]: Number(event.target.value)}))} />
+                </div>
+              ))}
+              <button type="button" className="btn btn-outline-secondary"
+                disabled={resultSettingsLoading || resultSettingsSaving}
+                onClick={() => setResultSettings((prev) => ({...prev, print_text_percent: 100, print_spacing_percent: 100}))}>
+                Reset sizing to default
+              </button>
+              <small className="form-text text-muted">Use Save Changes to apply. Applies to term result printing and PDF downloads. Very long results may still need more than one page.</small>
             </div>
             {resultSettingOptions.map((option) => (
               <div key={option.key} className="col-md-6 col-12 form-group">

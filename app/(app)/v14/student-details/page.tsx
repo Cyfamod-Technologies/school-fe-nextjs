@@ -63,6 +63,8 @@ import { isTeacherUser } from "@/lib/roleChecks";
 const passthroughLoader: ImageLoader = ({ src }) => src;
 
 const defaultResultPageSettings: ResultPageSettings = {
+  print_text_percent: 100,
+  print_spacing_percent: 100,
   show_grade: true,
   show_position: true,
   show_class_average: true,

@@ -2,6 +2,8 @@ import { API_ROUTES } from "@/lib/config";
 import { apiFetch } from "@/lib/apiClient";
 
 export interface ResultPageSettings {
+  print_text_percent: number;
+  print_spacing_percent: number;
   show_grade: boolean;
   show_position: boolean;
   show_class_average: boolean;
@@ -18,6 +20,8 @@ export interface ResultPageSettings {
 }
 
 const defaultSettings: ResultPageSettings = {
+  print_text_percent: 100,
+  print_spacing_percent: 100,
   show_grade: true,
   show_position: true,
   show_class_average: true,
@@ -122,6 +126,8 @@ function normalizeSettings(payload: ResultPageSettingsResponse): ResultPageSetti
       settings.collapse_session_ca,
       defaultSettings.collapse_session_ca,
     ),
+    print_text_percent: Number(settings.print_text_percent ?? 100),
+    print_spacing_percent: Number(settings.print_spacing_percent ?? 100),
     comment_mode: commentMode,
     signatory_title: signatoryTitle,
   };
