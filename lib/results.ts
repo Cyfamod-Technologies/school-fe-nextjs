@@ -132,7 +132,7 @@ export async function listResults(
 export interface ResultBatchEntry {
   student_id: number | string;
   subject_id: number | string;
-  score: number;
+  score: number | null;
   remarks?: string | null;
 }
 

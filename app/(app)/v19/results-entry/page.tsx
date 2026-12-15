@@ -155,7 +155,7 @@ export default function ResultsEntryPage() {
   const [tableLoading, setTableLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const autoSaveTimersRef = useRef<Record<string, number>>({});
-  const lastAutoSaveKeyRef = useRef<Record<string, string>>({});
+  const autoSaveQueuesRef = useRef<Record<string, Promise<void>>>({});
 
   const [rows, setRows] = useState<ResultEntryRow[]>([]);
 
@@ -963,17 +963,15 @@ export default function ResultsEntryPage() {
       const trimmedScore = scoreInput.trim();
       const trimmedRemark = remarkInput.trim();
 
-      if (!trimmedScore) {
-        return;
-      }
-
       const maxScore = getComponentMaxScore(componentId);
       const maxScoreLabel = getComponentMaxScoreLabel(componentId);
       const scoreValue = Number(trimmedScore);
       if (
-        Number.isNaN(scoreValue) ||
-        scoreValue < 0 ||
-        scoreValue > maxScore
+        trimmedScore !== "" && (
+          Number.isNaN(scoreValue) ||
+          scoreValue < 0 ||
+          scoreValue > maxScore
+        )
       ) {
         setRows((prev) =>
           prev.map((row) => {
@@ -1000,9 +998,6 @@ export default function ResultsEntryPage() {
         return;
       }
 
-      const cellKey = `${studentId}-${componentId}`;
-      const saveKey = `${selectedSession}|${selectedTerm}|${selectedSubject}|${componentId}|${studentId}|${trimmedScore}|${trimmedRemark}`;
-      lastAutoSaveKeyRef.current[cellKey] = saveKey;
 
       setRows((prev) =>
         prev.map((row) => {
@@ -1036,7 +1031,7 @@ export default function ResultsEntryPage() {
             {
               student_id: studentId,
               subject_id: selectedSubject,
-              score: Number.parseFloat(scoreValue.toFixed(2)),
+              score: trimmedScore === "" ? null : Number.parseFloat(scoreValue.toFixed(2)),
               remarks: trimmedRemark ? trimmedRemark : null,
             },
           ],
@@ -1055,6 +1050,9 @@ export default function ResultsEntryPage() {
             if (!cell) {
               return row;
             }
+            // Keep edits made while this request was in flight.
+            const stillMatches = cell.score.trim() === trimmedScore &&
+              cell.remark.trim() === trimmedRemark;
             if (!saved) {
               return {
                 ...row,
@@ -1063,7 +1061,10 @@ export default function ResultsEntryPage() {
                   [componentId]: {
                     ...cell,
                     rowError: null,
-                    status: cell.hasResult ? "saved" : "none",
+                    originalScore: "",
+                    originalRemark: "",
+                    hasResult: false,
+                    status: stillMatches ? "none" : "pending",
                   },
                 },
               };
@@ -1076,12 +1077,12 @@ export default function ResultsEntryPage() {
                 ...row.cells,
                 [componentId]: {
                   ...cell,
-                  score: savedScore,
-                  remark: saved.remarks ?? "",
+                  score: stillMatches ? savedScore : cell.score,
+                  remark: stillMatches ? (saved.remarks ?? "") : cell.remark,
                   originalScore: savedScore,
                   originalRemark: savedRemark,
                   hasResult: true,
-                  status: "saved",
+                  status: stillMatches ? "saved" : "pending",
                   rowError: null,
                 },
               },
@@ -1090,7 +1091,6 @@ export default function ResultsEntryPage() {
         );
       } catch (error) {
         console.error("Unable to auto-save score", error);
-        lastAutoSaveKeyRef.current[cellKey] = "";
         setRows((prev) =>
           prev.map((row) => {
             if (String(row.student.id) !== String(studentId)) {
@@ -1149,25 +1149,15 @@ export default function ResultsEntryPage() {
       const studentKey = String(row.student.id);
       const trimmedScore = nextScore.trim();
       const trimmedRemark = nextRemark.trim();
-      const changed =
-        trimmedScore !== cell.originalScore.trim() ||
-        trimmedRemark !== cell.originalRemark.trim();
-
-      if (!changed) {
-        return;
-      }
-
       const cellKey = `${studentKey}-${componentId}`;
-      const key = `${selectedSession}|${selectedTerm}|${selectedSubject}|${componentId}|${studentKey}|${trimmedScore}|${trimmedRemark}`;
-      if (lastAutoSaveKeyRef.current[cellKey] === key) {
-        return;
-      }
-
       if (autoSaveTimersRef.current[cellKey]) {
         window.clearTimeout(autoSaveTimersRef.current[cellKey]);
       }
       autoSaveTimersRef.current[cellKey] = window.setTimeout(() => {
-        void autoSaveRow(studentKey, componentId, trimmedScore, trimmedRemark);
+        const previous = autoSaveQueuesRef.current[cellKey] ?? Promise.resolve();
+        autoSaveQueuesRef.current[cellKey] = previous.catch(() => {}).then(() =>
+          autoSaveRow(studentKey, componentId, trimmedScore, trimmedRemark),
+        );
       }, 600);
     },
     [
@@ -1185,7 +1175,6 @@ export default function ResultsEntryPage() {
       window.clearTimeout(timer);
     });
     autoSaveTimersRef.current = {};
-    lastAutoSaveKeyRef.current = {};
   }, [selectedSession, selectedTerm, selectedSubject, selectedComponent]);
 
   useEffect(() => {
