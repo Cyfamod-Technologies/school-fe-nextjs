@@ -1,5 +1,5 @@
 import { BACKEND_URL } from "@/lib/config";
-import { getCookie } from "@/lib/cookies";
+import { deleteCookie, getCookie } from "@/lib/cookies";
 
 type FetchOptions = RequestInit & {
   skipAuth?: boolean;
@@ -59,6 +59,13 @@ export async function apiFetch<T = unknown>(
     try {
       const data = await response.json();
       message = data.message ?? JSON.stringify(data);
+      if (!skipAuth && authScope === "student" &&
+          (response.status === 401 || data.code === "student_inactive")) {
+        deleteCookie("student_token");
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new CustomEvent("app:student-unauthorized"));
+        }
+      }
     } catch {
       // ignore parse errors, fall back to status text
     }

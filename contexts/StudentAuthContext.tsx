@@ -45,6 +45,12 @@ export function StudentAuthProvider({
     void loadProfile();
   }, [loadProfile]);
 
+  useEffect(() => {
+    const clearStudent = () => setStudent(null);
+    window.addEventListener("app:student-unauthorized", clearStudent);
+    return () => window.removeEventListener("app:student-unauthorized", clearStudent);
+  }, []);
+
   const handleLogout = useCallback(async () => {
     await studentLogout();
     setStudent(null);
