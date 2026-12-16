@@ -148,7 +148,7 @@ export default function ResultsEntryPage() {
     useState<Record<string, ClassArmSection[]>>({});
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [components, setComponents] = useState<AssessmentComponent[]>([]);
-  const [subjectAssignments, setSubjectAssignments] = useState<Array<{subject_id: string}>>([]);
+  const [subjectAssignments, setSubjectAssignments] = useState<string[]>([]);
 
   const [componentLoading, setComponentLoading] = useState(false);
   const [initializing, setInitializing] = useState(true);
@@ -319,40 +319,21 @@ export default function ResultsEntryPage() {
     return sectionsCache[key] ?? [];
   }, [selectedClass, selectedArm, sectionsCache]);
 
-  // Filter subjects based on the selected class
   const filteredSubjects = useMemo(() => {
-    // If no class is selected, show all available subjects
-    if (!selectedClass) {
-      return subjects;
-    }
-
-    // For teachers: use dashboard data which includes processed assignments
+    if (!selectedClass || !selectedSession) return [];
+    const assignedIds = new Set(subjectAssignments);
     if (isTeacher) {
-      // If dashboard hasn't loaded yet, show all subjects (will be filtered by backend anyway)
-      if (!teacherDashboard) {
-        return subjects;
-      }
-
-      const subjectIdsForClass = new Set<string>();
-
-      teacherDashboard.assignments.forEach((assignment) => {
-        if (assignment.class && String(assignment.class.id) === selectedClass) {
-          assignment.subjects.forEach((subject) => {
-            subjectIdsForClass.add(String(subject.id));
-          });
-        }
+      const teacherIds = new Set<string>();
+      teacherDashboard?.assignments.forEach((assignment) => {
+        if (String(assignment.class?.id) !== selectedClass) return;
+        if (assignment.class_arm?.id && String(assignment.class_arm.id) !== selectedArm) return;
+        if (assignment.class_section?.id && String(assignment.class_section.id) !== selectedSection) return;
+        assignment.subjects.forEach((subject) => teacherIds.add(String(subject.id)));
       });
-
-      return subjects.filter((subject) => subjectIdsForClass.has(String(subject.id)));
+      return subjects.filter((subject) => assignedIds.has(String(subject.id)) && teacherIds.has(String(subject.id)));
     }
-
-    // For non-teachers (admins): filter based on subject assignments for the selected class
-    // If class is selected, only show subjects that have been assigned to that class
-    const assignedSubjectIds = new Set(
-      subjectAssignments.map((assignment) => String(assignment.subject_id))
-    );
-    return subjects.filter((subject) => assignedSubjectIds.has(String(subject.id)));
-  }, [subjects, selectedClass, isTeacher, teacherDashboard, subjectAssignments]);
+    return subjects.filter((subject) => assignedIds.has(String(subject.id)));
+  }, [subjects, selectedClass, selectedSession, selectedArm, selectedSection, subjectAssignments, isTeacher, teacherDashboard]);
 
   const editableTeacherSubjectIds = useMemo(() => {
     const subjectIds = new Set<string>();
@@ -715,34 +696,23 @@ export default function ResultsEntryPage() {
     };
   }, [selectedClass, selectedArm, selectedSection, ensureSections, updateFilters]);
 
-  // Fetch subject assignments when class changes (for admins)
   useEffect(() => {
-    // Only fetch for non-teachers (admins)
-    if (isTeacher || !selectedClass) {
-      setSubjectAssignments([]);
-      return;
-    }
-
+    setSubjectAssignments([]);
+    if (!selectedClass || !selectedSession) return;
     let cancelled = false;
-
-    apiFetch<{ data: Array<{subject_id: string}> }>(
-      `${API_ROUTES.subjectAssignments}?school_class_id=${selectedClass}&session_id=${selectedSession}&per_page=500`
-    )
+    const params = new URLSearchParams({school_class_id: selectedClass, session_id: selectedSession});
+    if (selectedArm) params.set("class_arm_id", selectedArm);
+    if (selectedSection) params.set("class_section_id", selectedSection);
+    apiFetch<{data: string[]}>(`${API_ROUTES.results}/assigned-subjects?${params}`)
       .then((response) => {
-        if (cancelled) return;
-        const assignments = Array.isArray(response.data) ? response.data : [];
-        setSubjectAssignments(assignments);
+        if (!cancelled) setSubjectAssignments(Array.isArray(response.data) ? response.data.map(String) : []);
       })
       .catch((error) => {
-        if (cancelled) return;
-        console.error('Error fetching subject assignments:', error);
-        setSubjectAssignments([]);
+        if (!cancelled) setFeedback({type: "danger", message: error instanceof Error ? error.message : "Unable to load assigned subjects."});
       });
+    return () => { cancelled = true; };
+  }, [selectedClass, selectedSession, selectedArm, selectedSection]);
 
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedClass, selectedSession, isTeacher]);
 
   useEffect(() => {
     if (!selectedSession || !selectedTerm || !selectedSubject) {
@@ -857,6 +827,8 @@ export default function ResultsEntryPage() {
     updateFilters((prev) => ({
       ...prev,
       classId: value,
+      subjectId: "",
+      componentId: "",
       armId: "",
       sectionId: "",
     }));
@@ -867,6 +839,8 @@ export default function ResultsEntryPage() {
     updateFilters((prev) => ({
       ...prev,
       armId: value,
+      subjectId: "",
+      componentId: "",
       sectionId: "",
     }));
   };
@@ -1175,7 +1149,7 @@ export default function ResultsEntryPage() {
       window.clearTimeout(timer);
     });
     autoSaveTimersRef.current = {};
-  }, [selectedSession, selectedTerm, selectedSubject, selectedComponent]);
+  }, [selectedSession, selectedTerm, selectedClass, selectedArm, selectedSection, selectedSubject, selectedComponent]);
 
   useEffect(() => {
     return () => {
@@ -1248,6 +1222,11 @@ export default function ResultsEntryPage() {
     if (!selectedTerm) missing.push("term");
     if (!selectedClass) missing.push("class");
     if (!selectedSubject) missing.push("subject");
+    if (selectedSubject && !filteredSubjects.some((subject) => String(subject.id) === selectedSubject)) {
+      setFeedback({type: "warning", message: "Select a subject assigned to this class/arm."});
+      setRows([]);
+      return;
+    }
 
     if (missing.length) {
       setFeedback({
@@ -1374,6 +1353,7 @@ export default function ResultsEntryPage() {
     }
   }, [
     displayComponents,
+    filteredSubjects,
     getAssignedStudentIds,
     resetMessages,
     selectedSession,
@@ -1768,7 +1748,7 @@ export default function ResultsEntryPage() {
                   className="form-control"
                   value={selectedSubject}
                   onChange={handleSubjectChange}
-                  disabled={initializing}
+                  disabled={initializing || !selectedClass || filteredSubjects.length === 0}
                 >
                   <option value="">Select subject</option>
                   {filteredSubjects.map((subject) => {
