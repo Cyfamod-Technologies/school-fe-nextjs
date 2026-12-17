@@ -1,5 +1,6 @@
 "use client";
 
+import { HomeLink } from "@/components/layout/HomeLink";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -46,7 +47,7 @@ export default function AddSubjectPage() {
         <h3>Subject Management</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Add Subject</li>
         </ul>

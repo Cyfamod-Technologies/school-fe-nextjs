@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import { useEffect, useMemo, useState } from "react";
 import { listSessions, type Session } from "@/lib/sessions";
 import { listClasses, type SchoolClass } from "@/lib/classes";
@@ -321,7 +321,7 @@ export default function StudentPromotionPage() {
         <h3>Student Promotion</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Student Promotion</li>
         </ul>

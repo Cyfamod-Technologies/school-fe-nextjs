@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import { useEffect, useMemo, useState } from "react";
 import { listSessions, type Session } from "@/lib/sessions";
 import { listTermsBySession, type Term } from "@/lib/terms";
@@ -207,7 +207,7 @@ export default function BulkResultsPage() {
         <h3>Bulk Result Printing</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Students</li>
           <li>Bulk Result Printing</li>

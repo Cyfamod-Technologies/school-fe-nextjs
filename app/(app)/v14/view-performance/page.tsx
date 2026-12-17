@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -344,7 +344,7 @@ export default function ViewPerformancePage() {
       <div className="breadcrumbs-area">
         <h3>View Performance</h3>
         <ul>
-          <li><Link href="/v10/dashboard">Home</Link></li>
+          <li><HomeLink /></li>
           <li>Students</li>
           <li>View Performance</li>
         </ul>

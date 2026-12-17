@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { updateSchoolProfile } from "@/lib/school";
@@ -1221,7 +1221,7 @@ export default function GradeScalesPage() {
         <h3>Grading Scales</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Grading Scales</li>
         </ul>

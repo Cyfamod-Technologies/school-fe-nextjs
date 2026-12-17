@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { listSessions, type Session } from "@/lib/sessions";
@@ -899,7 +899,7 @@ export default function StudentAttendancePage() {
         <h3>Student Attendance</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Student Attendance</li>
         </ul>

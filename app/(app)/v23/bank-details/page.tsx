@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   createBankDetail,
@@ -198,7 +198,7 @@ export default function BankDetailsPage() {
         <h3>Bank Details</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Fee Management</li>
           <li>Bank Details</li>

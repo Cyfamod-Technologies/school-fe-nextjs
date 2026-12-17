@@ -9,8 +9,10 @@ import { resolveBackendUrl } from "@/lib/config";
 import {
   getMenuSections,
   sidebarQuickLinks,
+  type MenuLink,
 } from "@/components/layout/Sidebar";
-import { isTeacherUser } from "@/lib/roleChecks";
+import { portalNavigationTarget } from "@/lib/portalNavigation";
+import { isTeacherUser, isAdminUser, userHasRole } from "@/lib/roleChecks";
 
 const DEFAULT_LOGO = "/assets/img/logo.png";
 const DEFAULT_AVATAR = "/assets/img/figure/admin.jpg";
@@ -20,7 +22,7 @@ const passthroughLoader: ImageLoader = ({ src }) => src;
 export function Menubar() {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, schoolContext, logout } = useAuth();
+  const { user, schoolContext, logout, hasPermission } = useAuth();
   const [searchTerm, setSearchTerm] = useState("");
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
@@ -65,21 +67,24 @@ export function Menubar() {
   }, [isTeacher]);
 
   const searchableItems = useMemo(() => {
-    const menuSections = getMenuSections(
-      Boolean(schoolContext.school?.result_enable_session_print),
-    );
-    const quickLinks = sidebarQuickLinks.map((link) => ({
-      label: link.label,
-      href: link.href,
-    }));
-    const sectionLinks = menuSections.flatMap((section) =>
-      section.links.map((link) => ({
-        label: `${section.label} › ${link.label}`,
-        href: link.href,
-      })),
-    );
-    return [...quickLinks, ...sectionLinks];
-  }, [schoolContext.school?.result_enable_session_print]);
+    const visible = (link: MenuLink): boolean => {
+      const excluded = Array.isArray(link.excludeRoles) ? link.excludeRoles : [link.excludeRoles];
+      if (excluded.some((role) => role && userHasRole(user, role))) return false;
+      const required = Array.isArray(link.requiredRoles) ? link.requiredRoles : [link.requiredRoles];
+      if (link.requiredRoles && !required.some((role) => role && userHasRole(user, role))) return false;
+      return !link.requiredPermissions || isAdminUser(user) || hasPermission(link.requiredPermissions);
+    };
+    const flatten = (links: MenuLink[], prefix = ""): Array<{label: string; href: string}> =>
+      links.flatMap((link) => {
+        if (!visible(link)) return [];
+        const label = prefix ? `${prefix} › ${link.label}` : link.label;
+        if (link.children?.length) return flatten(link.children, label);
+        const href = portalNavigationTarget(link.href, isTeacher);
+        return href && href !== "#" ? [{label, href}] : [];
+      });
+    const menuSections = getMenuSections(Boolean(schoolContext.school?.result_enable_session_print), isTeacher, isTeacher);
+    return [...flatten(sidebarQuickLinks), ...menuSections.flatMap((section) => flatten(section.links, section.label))];
+  }, [schoolContext.school?.result_enable_session_print, isTeacher, user, hasPermission]);
 
   // Simple natural language intent parser for the quick navigation
   const parseIntent = useCallback((input: string): string | null => {
@@ -102,7 +107,7 @@ export function Menubar() {
 
     for (const [re, route] of patterns) {
       if (re.test(t)) {
-        return route;
+        return portalNavigationTarget(route, isTeacher);
       }
     }
 
@@ -122,7 +127,7 @@ export function Menubar() {
 
     // Try NLP intent parsing first
     const intentRoute = parseIntent(term);
-    if (intentRoute) {
+    if (intentRoute && (intentRoute === dashboardPath || intentRoute === profileHref || searchableItems.some((item) => item.href === intentRoute))) {
       setSearching(true);
       setSearchError(null);
       router.push(intentRoute);
@@ -145,7 +150,7 @@ export function Menubar() {
     router.push(matches[0].href);
     setSearchTerm("");
     setTimeout(() => setSearching(false), 250);
-  }, [router, searchTerm, searchableItems, parseIntent]);
+  }, [router, searchTerm, searchableItems, parseIntent, dashboardPath, profileHref]);
 
   const handleLogout = useCallback(async () => {
     await logout();

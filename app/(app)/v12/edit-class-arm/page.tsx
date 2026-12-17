@@ -1,5 +1,6 @@
 "use client";
 
+import { HomeLink } from "@/components/layout/HomeLink";
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -98,7 +99,7 @@ export default function EditClassArmPage() {
         <h3>Class Arm Management</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>
             <Link href="/v12/all-class-arms">All Class Arms</Link>

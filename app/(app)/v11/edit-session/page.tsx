@@ -1,5 +1,6 @@
 "use client";
 
+import { HomeLink } from "@/components/layout/HomeLink";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -114,7 +115,7 @@ export default function EditSessionPage() {
         <h3>Edit Academic Session</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>
             <Link href="/v11/all-sessions">All Sessions</Link>

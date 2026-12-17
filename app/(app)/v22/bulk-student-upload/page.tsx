@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import {
   DragEvent,
   useCallback,
@@ -671,7 +671,7 @@ export default function BulkStudentUploadPage() {
         <h3>Bulk Student Upload</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Students</li>
           <li>Bulk Upload</li>

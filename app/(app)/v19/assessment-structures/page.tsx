@@ -1,5 +1,6 @@
 'use client';
 
+import { HomeLink } from "@/components/layout/HomeLink";
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { apiFetch } from '@/lib/apiClient';
@@ -59,7 +60,7 @@ export default function AssessmentStructuresPage() {
         <h3>Assessment Score Structures</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Assessment Structures</li>
         </ul>

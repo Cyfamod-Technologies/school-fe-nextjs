@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import {
   FormEvent,
   useCallback,
@@ -882,7 +882,7 @@ export default function SkillsPage() {
         <h3>Skills &amp; Behaviour</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Skills</li>
         </ul>

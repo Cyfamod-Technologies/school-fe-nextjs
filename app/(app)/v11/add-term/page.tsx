@@ -1,5 +1,6 @@
 "use client";
 
+import { HomeLink } from "@/components/layout/HomeLink";
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -124,7 +125,7 @@ export default function AddTermPage() {
         <h3>Add Academic Term</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>
             <Link href="/v11/all-terms">All Terms</Link>

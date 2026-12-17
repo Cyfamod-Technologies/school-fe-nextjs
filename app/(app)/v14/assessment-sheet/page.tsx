@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -323,7 +323,7 @@ export default function AssessmentSheetPage() {
       <div className="breadcrumbs-area assessment-no-print">
         <h3>Student Management</h3>
         <ul>
-          <li><Link href="/v10/dashboard">Home</Link></li>
+          <li><HomeLink /></li>
           <li>Assessment Sheet</li>
         </ul>
       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { HomeLink } from "@/components/layout/HomeLink";
 import Link from "next/link";
 import Image, { type ImageLoader } from "next/image";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -154,7 +155,7 @@ export default function ExitedStudentsPage() {
         <h3>Student Management</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Exit Records</li>
         </ul>

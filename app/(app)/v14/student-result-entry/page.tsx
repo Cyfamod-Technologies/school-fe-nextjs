@@ -1,5 +1,6 @@
 "use client";
 
+import { HomeLink } from "@/components/layout/HomeLink";
 import Link from "next/link";
 import {
   ChangeEvent,
@@ -1321,7 +1322,7 @@ export default function StudentResultEntryPage() {
         <h3>Result Management</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>
             <Link href={allStudentsHref}>All Students</Link>

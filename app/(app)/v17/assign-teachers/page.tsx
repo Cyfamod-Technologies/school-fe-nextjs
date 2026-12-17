@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import { FormEvent, Fragment, startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import { listAllSubjects, type Subject } from "@/lib/subjects";
 import { listStaffForDropdown, type Staff } from "@/lib/staff";
@@ -958,7 +958,7 @@ export default function AssignTeachersPage() {
         <h3>Teacher to Subjects</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Assign Teachers to Subjects</li>
         </ul>

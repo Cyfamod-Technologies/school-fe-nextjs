@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import {
   useCallback,
   useEffect,
@@ -459,7 +459,7 @@ export default function UserRolesPage() {
         <h3>User Role Assignment</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>RBAC</li>
           <li>Users</li>

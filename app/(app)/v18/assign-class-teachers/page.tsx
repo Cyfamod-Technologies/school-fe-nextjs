@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import { FormEvent, startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import { listStaffForDropdown, type Staff } from "@/lib/staff";
 import { listClasses, type SchoolClass } from "@/lib/classes";
@@ -355,7 +355,7 @@ export default function AssignClassTeachersPage() {
         <h3>Class Teacher Assignments</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Assign Class Teachers</li>
         </ul>

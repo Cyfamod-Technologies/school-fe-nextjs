@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import { FormEvent, useEffect, useMemo, useState, type ReactElement } from "react";
 import {
   createAssessmentComponent,
@@ -528,7 +528,7 @@ export default function AssessmentComponentsPage() {
         <h3>Assessment Components</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Assessment Components</li>
         </ul>

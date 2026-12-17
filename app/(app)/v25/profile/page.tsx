@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import { FormEvent, useEffect, useState } from "react";
 import {
   getCurrentStaffProfile,
@@ -154,7 +154,7 @@ export default function StaffProfilePage() {
         <h3>My Profile</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Staff Profile</li>
         </ul>

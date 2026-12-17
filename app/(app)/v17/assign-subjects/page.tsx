@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import { FormEvent, startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { listAllSubjects, type Subject } from "@/lib/subjects";
@@ -566,7 +566,7 @@ export default function AssignSubjectsPage() {
         <h3>Subject Assignments</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Assign Subjects to Classes</li>
         </ul>

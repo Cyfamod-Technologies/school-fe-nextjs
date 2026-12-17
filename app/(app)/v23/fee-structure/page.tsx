@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import {
   FormEvent,
   useCallback,
@@ -503,7 +503,7 @@ export default function FeeStructurePage() {
         <h3>Fee Structure</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Fee Management</li>
           <li>Fee Structure</li>

@@ -1,5 +1,6 @@
 "use client";
 
+import { HomeLink } from "@/components/layout/HomeLink";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { listClasses, type SchoolClass } from "@/lib/classes";
@@ -95,7 +96,7 @@ export default function AllClassArmsPage() {
         <h3>Class Arm Management</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>All Class Arms</li>
         </ul>

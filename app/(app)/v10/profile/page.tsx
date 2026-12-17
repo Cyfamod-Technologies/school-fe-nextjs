@@ -1,5 +1,6 @@
 "use client";
 
+import { HomeLink } from "@/components/layout/HomeLink";
 import Link from "next/link";
 import Image, { type ImageLoader } from "next/image";
 import { useEffect, useMemo, useState } from "react";
@@ -126,7 +127,7 @@ export default function SchoolProfilePage() {
         <h3>School Profile</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Profile</li>
         </ul>

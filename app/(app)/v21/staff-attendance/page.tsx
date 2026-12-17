@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   buildStaffAttendanceExportUrl,
@@ -334,7 +334,7 @@ export default function StaffAttendancePage() {
         <h3>Staff Attendance</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Staff Attendance</li>
         </ul>

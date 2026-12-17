@@ -1,5 +1,6 @@
 'use client';
 
+import { HomeLink } from "@/components/layout/HomeLink";
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
@@ -270,7 +271,7 @@ export default function AssessmentComponentStructures() {
         <h3>Assessment Structures</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>
             <Link href="/v19/assessment-components">Assessment Components</Link>

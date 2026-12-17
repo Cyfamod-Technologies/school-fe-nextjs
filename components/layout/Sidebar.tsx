@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { resolveBackendUrl } from "@/lib/config";
+import { portalNavigationTarget } from "@/lib/portalNavigation";
 import { isTeacherUser } from "@/lib/roleChecks";
 import { fetchTeacherDashboard } from "@/lib/staff";
 
@@ -361,6 +362,7 @@ export function Sidebar() {
 
   const linkVisible = useCallback(
     (link: MenuLink) => {
+      if (portalNavigationTarget(link.href, isTeacher) === null) return false;
       // If a link requires permissions and the current user doesn't have them,
       // allow users with admin-like roles to still see the link in the sidebar.
       if (link.requiredPermissions && !hasPermission(link.requiredPermissions)) {
@@ -390,7 +392,7 @@ export function Sidebar() {
         roleSet.has(String(roleName).toLowerCase()),
       );
     },
-    [hasPermission, roleSet],
+    [hasPermission, roleSet, isTeacher],
   );
 
   const filterLinks = useCallback(
@@ -407,11 +409,11 @@ export function Sidebar() {
             }
             return { ...link, children: visibleChildren };
           }
-          return linkVisible(link) ? link : null;
+          return linkVisible(link) ? {...link, href: portalNavigationTarget(link.href, isTeacher) ?? link.href} : null;
         })
         .filter(Boolean) as MenuLink[];
     },
-    [linkVisible],
+    [linkVisible, isTeacher],
   );
 
   const filteredQuickLinks = useMemo(() => {

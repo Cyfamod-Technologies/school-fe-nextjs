@@ -1,5 +1,6 @@
 "use client";
 
+import { HomeLink } from "@/components/layout/HomeLink";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { createSession } from "@/lib/sessions";
@@ -58,7 +59,7 @@ export default function AddSessionPage() {
         <h3>Add Academic Session</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>
             <Link href="/v11/all-sessions">All Sessions</Link>

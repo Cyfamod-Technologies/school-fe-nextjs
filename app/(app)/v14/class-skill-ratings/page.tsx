@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { HomeLink } from "@/components/layout/HomeLink";
 import {
   useCallback,
   useEffect,
@@ -791,7 +791,7 @@ export default function ClassSkillRatingsPage() {
         <h3>Class Skill Ratings</h3>
         <ul>
           <li>
-            <Link href="/v10/dashboard">Home</Link>
+            <HomeLink />
           </li>
           <li>Class Skill Ratings</li>
         </ul>

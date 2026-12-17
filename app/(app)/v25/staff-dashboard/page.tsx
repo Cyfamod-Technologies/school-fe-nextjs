@@ -281,9 +281,9 @@ export default function StaffDashboardPage() {
                         
                       </a>
                       <div className="dropdown-menu dropdown-menu-right">
-                        <Link className="dropdown-item" href="/v17/assign-teachers">
+                        <Link className="dropdown-item" href="/v19/results-entry">
                           <i className="fas fa-retweet text-orange-peel" />
-                          Manage Assignments
+                          Result Entry
                         </Link>
                       </div>
                     </div>

@@ -7,21 +7,34 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { OnboardingVideo } from "@/components/layout/OnboardingVideo";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMemo } from "react";
+import { isTeacherUser } from "@/lib/roleChecks";
+import { portalHomePath, portalNavigationTarget } from "@/lib/portalNavigation";
 
-export default function AppLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+
+  const navigationTarget = user
+    ? portalNavigationTarget(pathname, isTeacherUser(user))
+    : pathname;
+  const redirectTarget =
+    navigationTarget === null
+      ? portalHomePath(isTeacherUser(user))
+      : navigationTarget;
+  const redirectingStaff = !loading && !!user && redirectTarget !== pathname;
+
+  useEffect(() => {
+    if (redirectingStaff) router.replace(redirectTarget);
+  }, [redirectingStaff, redirectTarget, router]);
 
   const isCbtStudentRoute = useMemo(() => {
     if (!pathname) {
       return false;
     }
-    return pathname.startsWith("/v27/cbt") && !pathname.startsWith("/v27/cbt/admin");
+    return (
+      pathname.startsWith("/v27/cbt") && !pathname.startsWith("/v27/cbt/admin")
+    );
   }, [pathname]);
 
   const handleBodyClick = useCallback(() => {
@@ -42,7 +55,7 @@ export default function AppLayout({
   }, [loading, user, router, pathname, isCbtStudentRoute]);
 
   useEffect(() => {
-    if (loading || !user || isCbtStudentRoute) {
+    if (loading || !user || isCbtStudentRoute || redirectingStaff) {
       return;
     }
     const preloader = document.getElementById("preloader");
@@ -54,7 +67,9 @@ export default function AppLayout({
       preloader.remove();
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [loading, user]);
+  }, [loading, user, isCbtStudentRoute, redirectingStaff]);
+
+  if (user && redirectTarget !== pathname) return null;
 
   if (!user && !isCbtStudentRoute) {
     return loading ? (
