@@ -45,6 +45,11 @@ import {
 import { fetchSchoolContext } from "@/lib/schoolContext";
 import { isTeacherUser } from "@/lib/roleChecks";
 
+import {
+  teacherResultEntryAssignments,
+  teacherResultEntryContext,
+} from "@/lib/resultEntryAssignments";
+
 type ResultRowStatus = "saved" | "pending" | "none";
 
 interface FiltersState {
@@ -304,13 +309,6 @@ export default function ResultsEntryPage() {
     return termsCache[selectedSession] ?? [];
   }, [selectedSession, termsCache]);
 
-  const arms = useMemo(() => {
-    if (!selectedClass) {
-      return [];
-    }
-    return armsCache[selectedClass] ?? [];
-  }, [selectedClass, armsCache]);
-
   const sections = useMemo(() => {
     if (!selectedClass || !selectedArm) {
       return [];
@@ -320,9 +318,25 @@ export default function ResultsEntryPage() {
   }, [selectedClass, selectedArm, sectionsCache]);
 
   const currentTeacherAssignments = useMemo(() =>
-    (teacherDashboard?.assignments ?? []).filter((assignment) =>
-      !!selectedSession && String(assignment.session?.id ?? "") === selectedSession),
+    teacherResultEntryAssignments(teacherDashboard?.assignments ?? [], selectedSession),
     [teacherDashboard, selectedSession]);
+
+  const teacherClassAssignments = useMemo(() => currentTeacherAssignments.filter(
+    (assignment) => String(assignment.class?.id ?? "") === selectedClass,
+  ), [currentTeacherAssignments, selectedClass]);
+
+  const teacherCanSelectNoArm = teacherClassAssignments.some((assignment) => !assignment.class_arm?.id);
+
+  const arms = useMemo(() => {
+    const classArms = armsCache[selectedClass] ?? [];
+    if (!isTeacher) return classArms;
+    const assignedArmIds = new Set(teacherClassAssignments.map((assignment) => String(assignment.class_arm?.id ?? "")));
+    return classArms.filter((arm) => assignedArmIds.has(String(arm.id)));
+  }, [armsCache, selectedClass, isTeacher, teacherClassAssignments]);
+
+  const teacherContextAssignments = useMemo(() => teacherResultEntryContext(
+    currentTeacherAssignments, selectedClass, selectedArm, selectedSection,
+  ), [currentTeacherAssignments, selectedClass, selectedArm, selectedSection]);
 
   const resultEntryClasses = useMemo(() => {
     if (!isTeacher) return classes;
@@ -336,64 +350,35 @@ export default function ResultsEntryPage() {
     }
   }, [isTeacher, selectedClass, resultEntryClasses, updateFilters]);
 
+  useEffect(() => {
+    if (!isTeacher || !selectedClass || !selectedArm) return;
+    if (!teacherClassAssignments.some((assignment) => String(assignment.class_arm?.id ?? "") === selectedArm)) {
+      updateFilters((prev) => ({...prev, armId: "", sectionId: "", subjectId: "", componentId: ""}));
+    }
+  }, [isTeacher, selectedClass, selectedArm, teacherClassAssignments, updateFilters]);
+
   const filteredSubjects = useMemo(() => {
     if (!selectedClass || !selectedSession) return [];
     const assignedIds = new Set(subjectAssignments);
     if (isTeacher) {
       const teacherIds = new Set<string>();
-      currentTeacherAssignments.forEach((assignment) => {
-        if (String(assignment.class?.id) !== selectedClass) return;
-        if (assignment.class_arm?.id && String(assignment.class_arm.id) !== selectedArm) return;
-        if (assignment.class_section?.id && String(assignment.class_section.id) !== selectedSection) return;
+      teacherContextAssignments.forEach((assignment) => {
         assignment.subjects.forEach((subject) => teacherIds.add(String(subject.id)));
       });
       return subjects.filter((subject) => assignedIds.has(String(subject.id)) && teacherIds.has(String(subject.id)));
     }
     return subjects.filter((subject) => assignedIds.has(String(subject.id)));
-  }, [subjects, selectedClass, selectedSession, selectedArm, selectedSection, subjectAssignments, isTeacher, currentTeacherAssignments]);
+  }, [subjects, selectedClass, selectedSession, subjectAssignments, isTeacher, teacherContextAssignments]);
 
-  const editableTeacherSubjectIds = useMemo(() => {
-    const subjectIds = new Set<string>();
+  const editableTeacherSubjectIds = useMemo(() => new Set(
+    teacherContextAssignments.flatMap((assignment) => assignment.subjects.map((subject) => String(subject.id))),
+  ), [teacherContextAssignments]);
 
-    if (!isTeacher || !teacherDashboard || !selectedClass) {
-      return subjectIds;
+  useEffect(() => {
+    if (isTeacher && selectedSubject && !editableTeacherSubjectIds.has(selectedSubject)) {
+      updateFilters((prev) => ({...prev, subjectId: "", componentId: ""}));
     }
-
-    currentTeacherAssignments.forEach((assignment) => {
-      if (String(assignment.class?.id ?? "") !== selectedClass) {
-        return;
-      }
-
-      const assignmentArmId = assignment.class_arm?.id
-        ? String(assignment.class_arm.id)
-        : "";
-      const assignmentSectionId = assignment.class_section?.id
-        ? String(assignment.class_section.id)
-        : "";
-
-      if (assignmentArmId && assignmentArmId !== selectedArm) {
-        return;
-      }
-      if (assignmentSectionId && assignmentSectionId !== selectedSection) {
-        return;
-      }
-
-      assignment.subjects.forEach((subject) => {
-        if (subject.is_subject_teacher ?? !assignment.is_class_teacher) {
-          subjectIds.add(String(subject.id));
-        }
-      });
-    });
-
-    return subjectIds;
-  }, [
-    isTeacher,
-    selectedArm,
-    selectedClass,
-    selectedSection,
-    currentTeacherAssignments,
-    teacherDashboard,
-  ]);
+  }, [isTeacher, selectedSubject, editableTeacherSubjectIds, updateFilters]);
 
   const canEditSelectedSubject = useMemo(() => {
     if (!isTeacher || !selectedSubject) {
@@ -1730,7 +1715,9 @@ export default function ResultsEntryPage() {
                   onChange={handleArmChange}
                   disabled={!selectedClass}
                 >
-                  <option value="">None</option>
+                  <option value="" disabled={isTeacher && !teacherCanSelectNoArm}>
+                    {isTeacher && !teacherCanSelectNoArm ? "Select class arm" : "None"}
+                  </option>
                   {arms.map((arm) => (
                     <option key={arm.id} value={arm.id}>
                       {arm.name}
