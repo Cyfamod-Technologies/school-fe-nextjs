@@ -51,6 +51,8 @@ import {
   teacherResultEntryContext,
 } from "@/lib/resultEntryAssignments";
 
+import { createResultComponentLoader } from "@/lib/resultEntryComponents";
+
 type ResultRowStatus = "saved" | "pending" | "none";
 
 interface FiltersState {
@@ -156,6 +158,18 @@ export default function ResultsEntryPage() {
   const [components, setComponents] = useState<AssessmentComponent[]>([]);
   const [subjectAssignments, setSubjectAssignments] = useState<string[]>([]);
 
+  const [componentLoader] = useState(() =>
+    createResultComponentLoader(async (context) => {
+      const response = await listAssessmentComponents({
+        per_page: 200,
+        session_id: context.sessionId,
+        term_id: context.termId,
+        subject_id: context.subjectId,
+      });
+      return response.data ?? [];
+    }),
+  );
+  const rowsRequestRef = useRef(0);
   const [componentLoading, setComponentLoading] = useState(false);
   const [initializing, setInitializing] = useState(true);
   const [tableLoading, setTableLoading] = useState(false);
@@ -720,6 +734,8 @@ export default function ResultsEntryPage() {
 
   useEffect(() => {
     if (!selectedSession || !selectedTerm || !selectedSubject) {
+      componentLoader.reset();
+      setComponentLoading(false);
       setComponents([]);
       updateFilters((prev) => {
         if (!prev.componentId) {
@@ -735,18 +751,17 @@ export default function ResultsEntryPage() {
 
     let active = true;
     setComponentLoading(true);
+    setComponents([]);
 
-    listAssessmentComponents({
-      per_page: 200,
-      session_id: selectedSession,
-      term_id: selectedTerm,
-      subject_id: selectedSubject,
+    componentLoader.load({
+      sessionId: selectedSession,
+      termId: selectedTerm,
+      subjectId: selectedSubject,
     })
-      .then((response) => {
+      .then((data) => {
         if (!active) {
           return;
         }
-        const data = response.data ?? [];
         setComponents(data);
         updateFilters((prev) => {
           if (!prev.componentId) {
@@ -786,9 +801,11 @@ export default function ResultsEntryPage() {
     return () => {
       active = false;
     };
-  }, [selectedSession, selectedTerm, selectedSubject, updateFilters]);
+  }, [componentLoader, selectedSession, selectedTerm, selectedSubject, updateFilters]);
 
   useEffect(() => {
+    rowsRequestRef.current += 1;
+    setTableLoading(false);
     setRows([]);
     setStatusMessage("");
   }, [
@@ -1241,19 +1258,31 @@ export default function ResultsEntryPage() {
       return;
     }
 
-    if (!displayComponents.length) {
-      setFeedback({
-        type: "info",
-        message: "No assessment components found for the selected subject.",
-      });
-      setRows([]);
-      return;
-    }
-
+    const requestId = ++rowsRequestRef.current;
     setTableLoading(true);
-    setStatusMessage("Loading students...");
+    setStatusMessage("Loading assessment components...");
 
     try {
+      const loadedComponents = await componentLoader.load({
+        sessionId: selectedSession,
+        termId: selectedTerm,
+        subjectId: selectedSubject,
+      });
+      if (requestId !== rowsRequestRef.current) return;
+      setComponents(loadedComponents);
+      const loadedDisplayComponents = selectedComponent
+        ? loadedComponents.filter((component) => String(component.id) === selectedComponent)
+        : loadedComponents;
+      if (!loadedDisplayComponents.length) {
+        setFeedback({
+          type: "info",
+          message: "No assessment components found for the selected subject.",
+        });
+        setRows([]);
+        setStatusMessage("");
+        return;
+      }
+      setStatusMessage("Loading students...");
       const studentPromise = listStudents({
         per_page: 500,
         school_class_id: selectedClass,
@@ -1265,7 +1294,7 @@ export default function ResultsEntryPage() {
         sortDirection: "asc",
       });
 
-      const resultPromises = displayComponents.map((component) =>
+      const resultPromises = loadedDisplayComponents.map((component) =>
         listResults({
           per_page: 500,
           session_id: selectedSession,
@@ -1284,6 +1313,7 @@ export default function ResultsEntryPage() {
         ...resultPromises,
         assignedStudentIdsPromise,
       ]);
+      if (requestId !== rowsRequestRef.current) return;
       const studentResponse = responses[0] as Awaited<
         ReturnType<typeof listStudents>
       >;
@@ -1300,7 +1330,7 @@ export default function ResultsEntryPage() {
       }
       const resultMap = new Map<string, ResultRecord>();
       resultsResponses.forEach((response, index) => {
-        const componentId = String(displayComponents[index].id);
+        const componentId = String(loadedDisplayComponents[index].id);
         const results = response.data ?? [];
         results.forEach((result) => {
           const key = `${result.student_id}-${componentId}`;
@@ -1310,7 +1340,7 @@ export default function ResultsEntryPage() {
 
       const nextRows: ResultEntryRow[] = students.map((student) => {
         const cells: Record<string, ResultEntryCell> = {};
-        displayComponents.forEach((component) => {
+        loadedDisplayComponents.forEach((component) => {
           const componentId = String(component.id);
           const result = resultMap.get(`${student.id}-${componentId}`);
           const scoreValue = result ? formatScore(result.total_score) : "";
@@ -1342,6 +1372,7 @@ export default function ResultsEntryPage() {
         });
       }
     } catch (error) {
+      if (requestId !== rowsRequestRef.current) return;
       console.error("Unable to load students or results", error);
       setFeedback({
         type: "danger",
@@ -1353,10 +1384,11 @@ export default function ResultsEntryPage() {
       setRows([]);
       setStatusMessage("");
     } finally {
-      setTableLoading(false);
+      if (requestId === rowsRequestRef.current) setTableLoading(false);
     }
   }, [
-    displayComponents,
+    componentLoader,
+    selectedComponent,
     filteredSubjects,
     getAssignedStudentIds,
     resetMessages,
