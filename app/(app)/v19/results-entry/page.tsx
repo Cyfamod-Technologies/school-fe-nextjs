@@ -319,12 +319,29 @@ export default function ResultsEntryPage() {
     return sectionsCache[key] ?? [];
   }, [selectedClass, selectedArm, sectionsCache]);
 
+  const currentTeacherAssignments = useMemo(() =>
+    (teacherDashboard?.assignments ?? []).filter((assignment) =>
+      !!selectedSession && String(assignment.session?.id ?? "") === selectedSession),
+    [teacherDashboard, selectedSession]);
+
+  const resultEntryClasses = useMemo(() => {
+    if (!isTeacher) return classes;
+    const assignedIds = new Set(currentTeacherAssignments.map((assignment) => String(assignment.class?.id ?? "")));
+    return classes.filter((schoolClass) => assignedIds.has(String(schoolClass.id)));
+  }, [classes, isTeacher, currentTeacherAssignments]);
+
+  useEffect(() => {
+    if (isTeacher && selectedClass && !resultEntryClasses.some((schoolClass) => String(schoolClass.id) === selectedClass)) {
+      updateFilters((prev) => ({...prev, classId: "", armId: "", sectionId: "", subjectId: "", componentId: ""}));
+    }
+  }, [isTeacher, selectedClass, resultEntryClasses, updateFilters]);
+
   const filteredSubjects = useMemo(() => {
     if (!selectedClass || !selectedSession) return [];
     const assignedIds = new Set(subjectAssignments);
     if (isTeacher) {
       const teacherIds = new Set<string>();
-      teacherDashboard?.assignments.forEach((assignment) => {
+      currentTeacherAssignments.forEach((assignment) => {
         if (String(assignment.class?.id) !== selectedClass) return;
         if (assignment.class_arm?.id && String(assignment.class_arm.id) !== selectedArm) return;
         if (assignment.class_section?.id && String(assignment.class_section.id) !== selectedSection) return;
@@ -333,7 +350,7 @@ export default function ResultsEntryPage() {
       return subjects.filter((subject) => assignedIds.has(String(subject.id)) && teacherIds.has(String(subject.id)));
     }
     return subjects.filter((subject) => assignedIds.has(String(subject.id)));
-  }, [subjects, selectedClass, selectedSession, selectedArm, selectedSection, subjectAssignments, isTeacher, teacherDashboard]);
+  }, [subjects, selectedClass, selectedSession, selectedArm, selectedSection, subjectAssignments, isTeacher, currentTeacherAssignments]);
 
   const editableTeacherSubjectIds = useMemo(() => {
     const subjectIds = new Set<string>();
@@ -342,7 +359,7 @@ export default function ResultsEntryPage() {
       return subjectIds;
     }
 
-    teacherDashboard.assignments.forEach((assignment) => {
+    currentTeacherAssignments.forEach((assignment) => {
       if (String(assignment.class?.id ?? "") !== selectedClass) {
         return;
       }
@@ -374,6 +391,7 @@ export default function ResultsEntryPage() {
     selectedArm,
     selectedClass,
     selectedSection,
+    currentTeacherAssignments,
     teacherDashboard,
   ]);
 
@@ -488,7 +506,7 @@ export default function ResultsEntryPage() {
           ? String(context.current_session_id)
           : "";
         const fallbackSessionId =
-          !contextSessionIdRaw && sessionList.length > 0
+          !isTeacher && !contextSessionIdRaw && sessionList.length > 0
             ? String(sessionList[0].id)
             : "";
         const contextSessionId = contextSessionIdRaw || fallbackSessionId;
@@ -513,8 +531,8 @@ export default function ResultsEntryPage() {
 
         updateFilters((prev) => ({
           ...prev,
-          sessionId: contextSessionId || prev.sessionId,
-          termId: contextTermId || prev.termId,
+          sessionId: isTeacher ? contextSessionId : (contextSessionId || prev.sessionId),
+          termId: isTeacher ? contextTermId : (contextTermId || prev.termId),
         }));
 
         setFeedback(null);
@@ -1696,7 +1714,7 @@ export default function ResultsEntryPage() {
                   disabled={initializing}
                 >
                   <option value="">Select class</option>
-                  {classes.map((schoolClass) => (
+                  {resultEntryClasses.map((schoolClass) => (
                     <option key={schoolClass.id} value={schoolClass.id}>
                       {schoolClass.name}
                     </option>

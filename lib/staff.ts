@@ -1,3 +1,4 @@
+import { fetchSchoolContext } from "@/lib/schoolContext";
 import { API_ROUTES } from "@/lib/config";
 import { apiFetch } from "@/lib/apiClient";
 
@@ -209,11 +210,23 @@ export interface TeacherDashboardStats {
 }
 
 export interface TeacherDashboardResponse {
+  current_session?: AssignmentMetadata | null;
+  current_term?: AssignmentMetadata | null;
   teacher: Staff;
   assignments: TeacherAssignmentSummary[];
   stats: TeacherDashboardStats;
 }
 
 export async function fetchTeacherDashboard(): Promise<TeacherDashboardResponse> {
-  return apiFetch<TeacherDashboardResponse>(API_ROUTES.staffDashboard);
+  const dashboard = await apiFetch<TeacherDashboardResponse>(API_ROUTES.staffDashboard);
+  const sessionId = dashboard.current_session?.id ??
+    (dashboard.current_session === undefined ? String((await fetchSchoolContext()).current_session_id ?? "") : "");
+  const assignments = dashboard.assignments.filter((assignment) =>
+    !!sessionId && String(assignment.session?.id ?? "") === String(sessionId));
+  return {...dashboard, assignments, stats: {
+    ...dashboard.stats,
+    classes: assignments.length,
+    subjects: new Set(assignments.flatMap((assignment) => assignment.subjects
+      .filter((subject) => subject.is_subject_teacher !== false).map((subject) => subject.id))).size,
+  }};
 }
