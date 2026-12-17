@@ -1,7 +1,7 @@
 "use client";
 
 import { HomeLink } from "@/components/layout/HomeLink";
-import { FormEvent, startTransition, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { listAllSubjects, type Subject } from "@/lib/subjects";
 import { listClasses, type SchoolClass } from "@/lib/classes";
@@ -14,7 +14,8 @@ import {
   createSubjectAssignment,
   deleteSubjectAssignment,
   listSubjectAssignments,
-  updateSubjectAssignment,
+  getSubjectAssignmentGroup,
+  syncSubjectAssignmentGroup,
   type SubjectAssignment,
   type SubjectAssignmentListResponse,
 } from "@/lib/subjectAssignments";
@@ -71,6 +72,7 @@ export default function AssignSubjectsPage() {
   const [form, setForm] = useState<AssignmentForm>(initialForm);
   const [filters, setFilters] = useState<AssignmentFilters>(initialFilters);
 
+  const [loadingEdit, setLoadingEdit] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [page, setPage] = useState(1);
@@ -113,13 +115,6 @@ export default function AssignSubjectsPage() {
   const handleSubjectToggle = useCallback(
     (subjectId: string, checked: boolean) => {
       setForm((prev) => {
-        if (editingId) {
-          return {
-            ...prev,
-            subjectIds: checked ? [subjectId] : [],
-          };
-        }
-
         const nextIds = new Set(prev.subjectIds);
         if (checked) {
           nextIds.add(subjectId);
@@ -133,7 +128,7 @@ export default function AssignSubjectsPage() {
         };
       });
     },
-    [editingId],
+    [],
   );
 
   const classOptions = useMemo(
@@ -300,6 +295,7 @@ export default function AssignSubjectsPage() {
   const handleFormSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormFeedback(null);
+    if (loadingEdit || submitting) return;
 
     if (!form.school_class_id) {
       setFormFeedback({
@@ -317,7 +313,7 @@ export default function AssignSubjectsPage() {
       return;
     }
 
-    if (!form.subjectIds.length) {
+    if (!editingId && !form.subjectIds.length) {
       setFormFeedback({
         type: "warning",
         message: "Select at least one subject to assign.",
@@ -325,35 +321,24 @@ export default function AssignSubjectsPage() {
       return;
     }
 
-    if (editingId && form.subjectIds.length !== 1) {
-      setFormFeedback({
-        type: "warning",
-        message: "Select exactly one subject when updating an assignment.",
-      });
-      return;
-    }
-
     setSubmitting(true);
     try {
       if (editingId) {
-        const subjectId = form.subjectIds[0];
-        await updateSubjectAssignment(editingId, {
-          subject_id: subjectId,
-          school_class_id: form.school_class_id,
-          class_arm_id: form.class_arm_id || null,
-          class_section_id: form.class_section_id || null,
+        await syncSubjectAssignmentGroup(editingId, {
+          session_id: currentSessionId,
+          subject_ids: form.subjectIds,
         });
         setFormFeedback({
           type: "success",
-          message: "Subject assignment updated successfully.",
+          message: "Class subject assignments updated successfully.",
         });
         setEditingId(null);
         setForm({
           ...initialForm,
           subjectIds: [],
         });
-        setPage(1);
-        await fetchAssignments();
+        if (page === 1) await fetchAssignments();
+        else setPage(1);
         return;
       }
 
@@ -429,32 +414,30 @@ export default function AssignSubjectsPage() {
       });
       return;
     }
-    setEditingId(`${assignment.id}`);
+    if (loadingEdit || submitting) return;
+    setLoadingEdit(true);
+    setEditingId(String(assignment.id));
     setFormFeedback(null);
-
-    const classId = assignment.school_class_id
-      ? `${assignment.school_class_id}`
-      : "";
-    const armId = assignment.class_arm_id ? `${assignment.class_arm_id}` : "";
-    const sectionId = assignment.class_section_id
-      ? `${assignment.class_section_id}`
-      : "";
-
-    if (classId) {
+    const classId = String(assignment.school_class_id);
+    const armId = assignment.class_arm_id ? String(assignment.class_arm_id) : "";
+    setForm({...initialForm, school_class_id: classId, class_arm_id: armId});
+    try {
+      const group = await getSubjectAssignmentGroup(String(assignment.id));
       await ensureArmsLoaded(classId);
-    }
-    if (classId && armId) {
-      await ensureSectionsLoaded(classId, armId);
-    }
-
-    startTransition(() => {
+      if (armId) await ensureSectionsLoaded(classId, armId);
       setForm({
-        subjectIds: assignment.subject_id ? [assignment.subject_id] : [],
+        subjectIds: Array.from(new Set(group.map((item) => String(item.subject_id)))),
         school_class_id: classId,
         class_arm_id: armId,
-        class_section_id: sectionId,
+        class_section_id: assignment.class_section_id ? String(assignment.class_section_id) : "",
       });
-    });
+    } catch (error) {
+      setEditingId(null);
+      setForm(initialForm);
+      setFormFeedback({type: "danger", message: error instanceof Error ? error.message : "Unable to load assigned subjects."});
+    } finally {
+      setLoadingEdit(false);
+    }
   };
 
   const handleDelete = async (assignment: SubjectAssignment) => {
@@ -578,7 +561,7 @@ export default function AssignSubjectsPage() {
             <div className="card-body">
               <div className="heading-layout1">
                 <div className="item-title">
-                  <h3>{editingId ? "Edit Assignment" : "Assign Subject"}</h3>
+                  <h3>{editingId ? "Edit Class Subjects" : "Assign Subject"}</h3>
                 </div>
               </div>
 
@@ -589,6 +572,8 @@ export default function AssignSubjectsPage() {
               ) : null}
 
               <form onSubmit={handleFormSubmit}>
+                {loadingEdit && <p role="status">Loading all assigned subjects…</p>}
+                <fieldset className="border-0 p-0 m-0 w-100" disabled={loadingEdit || submitting}>
                 <div className="row">
                   <div className="col-12 form-group">
                     <label>Session *</label>
@@ -603,7 +588,6 @@ export default function AssignSubjectsPage() {
                   </div>
                   <div className="col-12 form-group">
                     <label>Subjects *</label>
-                    {!editingId ? (
                       <div className="d-flex justify-content-between align-items-center mb-2">
                         <small className="text-muted">
                           {form.subjectIds.length} selected
@@ -635,7 +619,6 @@ export default function AssignSubjectsPage() {
                           </button>
                         </div>
                       </div>
-                    ) : null}
                     {subjectOptions.length ? (
                       <div className="border rounded p-2 subject-checkbox-list">
                         {subjectOptions.map((option) => (
@@ -663,7 +646,7 @@ export default function AssignSubjectsPage() {
                     )}
                     <small className="form-text text-muted">
                       {editingId
-                        ? "Select the subject that should remain assigned."
+                        ? "Assigned subjects are preselected. Tick to add, untick to remove, then save once. Clearing all subjects removes every assignment for this class/arm."
                         : "Tick one or more subjects to assign to the selected class or class arm."}
                     </small>
                   </div>
@@ -671,6 +654,7 @@ export default function AssignSubjectsPage() {
                     <label htmlFor="form-class">Class *</label>
                     <select
                       id="form-class"
+                      disabled={!!editingId}
                       className="form-control"
                       value={form.school_class_id}
                       onChange={(event) => {
@@ -706,7 +690,7 @@ export default function AssignSubjectsPage() {
                           class_section_id: "",
                         }));
                       }}
-                      disabled={!form.school_class_id}
+                      disabled={!!editingId || !form.school_class_id}
                     >
                       <option value="">Select class arm (optional)</option>
                       {armsForClass.map((arm) => (
@@ -750,7 +734,7 @@ export default function AssignSubjectsPage() {
                       {submitting
                         ? "Saving…"
                         : editingId
-                        ? "Update Assignment"
+                        ? "Save Subject Changes"
                         : "Assign Subject"}
                     </button>
                     <button
@@ -769,6 +753,7 @@ export default function AssignSubjectsPage() {
                     </button>
                   </div>
                 </div>
+                </fieldset>
               </form>
             </div>
           </div>
@@ -1017,11 +1002,11 @@ export default function AssignSubjectsPage() {
                               <button
                                 type="button"
                                 className="btn btn-sm btn-outline-primary mr-2"
+                                disabled={loadingEdit || submitting || String(assignment.session_id) !== currentSessionId}
                                 onClick={() => handleEdit(assignment)}
-                                disabled={String(assignment.session_id) !== currentSessionId}
-                                title={String(assignment.session_id) !== currentSessionId ? "Historical assignments are read-only" : "Edit assignment"}
+                                title={String(assignment.session_id) !== currentSessionId ? "Historical assignments are read-only" : "Edit all subjects for this class/arm"}
                               >
-                                Edit
+                                Edit Subjects
                               </button>
                               <button
                                 type="button"

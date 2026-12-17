@@ -52,7 +52,9 @@ export interface SubjectAssignmentFilters {
   session_id?: string;
 }
 
-function buildQuery(params: Record<string, string | number | undefined>): string {
+function buildQuery(
+  params: Record<string, string | number | undefined>,
+): string {
   const search = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== "") {
@@ -89,22 +91,23 @@ export async function listSubjectAssignments(
   return payload;
 }
 
-export async function createSubjectAssignment(
-  payload: {
-    subject_id?: string | number;
-    subject_ids?: Array<string | number>;
-    school_class_id: string | number;
-    session_id?: string | number;
-    class_arm_id?: string | number | null;
-    class_section_id?: string | number | null;
-  },
-): Promise<SubjectAssignmentCreateResponse> {
+export async function createSubjectAssignment(payload: {
+  subject_id?: string | number;
+  subject_ids?: Array<string | number>;
+  school_class_id: string | number;
+  session_id?: string | number;
+  class_arm_id?: string | number | null;
+  class_section_id?: string | number | null;
+}): Promise<SubjectAssignmentCreateResponse> {
   const sanitizedPayload = { ...payload };
   delete sanitizedPayload.class_section_id;
-  return apiFetch<SubjectAssignmentCreateResponse>(API_ROUTES.subjectAssignments, {
-    method: "POST",
-    body: JSON.stringify(sanitizedPayload),
-  });
+  return apiFetch<SubjectAssignmentCreateResponse>(
+    API_ROUTES.subjectAssignments,
+    {
+      method: "POST",
+      body: JSON.stringify(sanitizedPayload),
+    },
+  );
 }
 
 export async function updateSubjectAssignment(
@@ -132,5 +135,24 @@ export async function deleteSubjectAssignment(
 ): Promise<void> {
   await apiFetch(`${API_ROUTES.subjectAssignments}/${assignmentId}`, {
     method: "DELETE",
+  });
+}
+
+export async function getSubjectAssignmentGroup(
+  assignmentId: string,
+): Promise<SubjectAssignment[]> {
+  const response = await apiFetch<{ data: SubjectAssignment[] }>(
+    `${API_ROUTES.subjectAssignments}/${assignmentId}/group`,
+  );
+  return response.data;
+}
+
+export async function syncSubjectAssignmentGroup(
+  assignmentId: string,
+  payload: { session_id: string; subject_ids: string[] },
+): Promise<void> {
+  await apiFetch(`${API_ROUTES.subjectAssignments}/${assignmentId}/group`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
   });
 }
